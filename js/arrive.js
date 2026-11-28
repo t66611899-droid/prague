@@ -99,7 +99,7 @@ if (!LS.get("planFix5")) { let ch = false; const day = k => plan.find(x => x.dat
   const put = (k, st) => { const x = day(k); if (!x || x.stops.some(s => s.n === st.n)) return; let i = x.stops.findIndex(s => s.m > st.m); if (i < 0) i = x.stops.length; x.stops.splice(i, 0, st); ch = true; };
   const set = (k, f, w) => { const x = day(k); if (!x) return; x.stops.forEach(s => { if (f(s) && s.w !== w) { s.w = w; ch = true; } }); };
   set("2026-11-30", s => s.n === "נחיתה בפראג", "נחיתה · רישום EES בעמדה (כ-20–45 דק') · eSIM · Bolt במזומן");
-  set("2026-12-04", s => /^בשדה/.test(s.n), "EES גם ביציאה · דלפק נסגר 12:05");
+  set("2026-12-04", s => /^בשדה/.test(s.n), "EES גם ביציאה · דלפק נסגר 11:45");
   set("2026-12-03", s => s.at === "palladium" && !s.w, "Tax Free מעל 2001 Kč בקבלה אחת");
   put("2026-12-02", { id: "d2mp", m: 21 * 60, n: "My People Bar – שוטים עם קסדה (לאכול לפני)", at: "mypeople", w: "Michalská 20", big: false, il: false });
   put("2026-12-03", { id: "d3fs", m: 13 * 60 + 30, n: "Footshop – סניקרס במבצע", at: "prik", w: "", big: false, il: false });
@@ -116,7 +116,7 @@ if (!LS.get("planFix8")) { let ch = false; const set = (s, k, v) => { if (s[k] !
   plan.forEach(d => d.stops.forEach(s => {
     if (d.date === "2026-12-04" && s.n === "קמים וסוגרים תיק") { set(s, "m", 8 * 60 + 15); set(s, "w", "מעיל ונעליים החדשות עליך, את הקופסה זורקים"); }
     if (d.date === "2026-12-04" && /^מס עירוני/.test(s.n)) { set(s, "m", 9 * 60); set(s, "w", "200 Kč · Bolt לשדה (גיבוי: מטרו C→A + טרוליבוס 59)"); }
-    if (d.date === "2026-12-04" && /^בשדה/.test(s.n)) { set(s, "m", 9 * 60 + 45); set(s, "w", "Tax Free קודם: הדלפק לפני הצ'ק-אין, בצד שמאל · EES · ישר לדלפק, נסגר 12:05"); }
+    if (d.date === "2026-12-04" && /^בשדה/.test(s.n)) { set(s, "m", 9 * 60 + 45); set(s, "w", "Tax Free קודם: הדלפק לפני הצ'ק-אין, בצד שמאל · EES · ישר לדלפק, נסגר 11:45"); }
     if (s.n === "המראה QS1285") set(s, "w", "ישר לדלפק, נסגר 17:25 (שעון ישראל)");
     if (d.date === "2026-12-03" && /^מלון · לארוז/.test(s.n)) set(s, "w", "LITE: תיק אחד 55×40×23 עד 8 ק\"ג · מעל? מזוודה באתר מראש, בשער כ-€60 · לנוח");
   }));
@@ -126,3 +126,6 @@ if (!LS.get("planFix8")) { let ch = false; const set = (s, k, v) => { if (s[k] !
 if (!LS.get("planFix9")) { let ch = false; plan.forEach(d => d.stops.forEach(s => { if (s.n !== "חזרה למלון" || s.w) return;
     if (d.date === "2026-12-01") { s.w = "Bolt, לא ברגל: בלילה עד −8°"; ch = true; } if (d.date === "2026-12-02") { s.w = "רק ב-Bolt, לא ברגל (בלילה עד −8°)"; ch = true; } }));
   if (ch && LS.get("plan")) savePlan(); LS.set("planFix9", 1); }
+/* planFix10 (29.11): לפי Smartwings, הדלפק בפראג נסגר 11:45 (לא 12:05) */
+if (!LS.get("planFix10")) { let ch = false; plan.forEach(d => d.stops.forEach(s => { if (s.w && s.w.includes("12:05")) { s.w = s.w.split("12:05").join("11:45"); ch = true; } }));
+  if (ch && LS.get("plan")) savePlan(); LS.set("planFix10", 1); }

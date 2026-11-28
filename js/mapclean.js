@@ -117,3 +117,60 @@ window.__mapClean = { S, setAll, setExtra, declutter };
 (window.__mods = window.__mods || {}).mapclean = "ok";
 } catch (err) { try { (window.__mods = window.__mods || {}).mapclean = "fail: " + (err && err.message || err); } catch (e) {} }
 })();
+
+/* ---------- 30.11 על המפה: מודיעין → נתב״ג (רכבת) → טרמינל 3 → קשת טיסה לפראג → המלון (נסיעה) ----------
+   בלי כתובת הבית בשום מקום. המלון: הנקודה שכבר קיימת (בטלפון היא מתעדכנת מהכספת). עד הנחיתה המפה מתמקדת בישראל, אחריה בפראג. */
+(function () {
+try {
+const D0 = "2026-11-30", IL = p => p && p.lng > 30; /* נקודות בישראל */
+const isD0 = () => { try { return plan[curDay] && plan[curDay].date === D0 && !(window.__mapClean && window.__mapClean.S.all); } catch (e) { return false; } };
+const landed = () => { try { const T = tripNow(); return T.w.getTime() >= Date.UTC(2026, 10, 30, 21, 35) + (typeof fltAdj === "function" ? fltAdj("out") : 0); } catch (e) { return false; } };
+const P = k => TRIP.places[k];
+/* מסלול הרכבת (בערך לאורך הקו): מודיעין מרכז → פאתי מודיעין → נתב״ג */
+const RAIL = () => [[P("modiin").lng, P("modiin").lat], [34.9607, 31.8935], [34.9330, 31.9290], [34.8990, 31.9700], [P("tlvrail").lng, P("tlvrail").lat]];
+function arc(a, b, n = 48) { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], c = [mx - dy * 0.18, my + dx * 0.18], out = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; out.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]); } return out; }
+/* getRoute: בישראל לא שואלים את שרת ההליכה (זו רכבת), אז מחזירים קו בלי "🚶" */
+if (typeof window.getRoute === "function") window.getRoute = (o => function (a, b) { if (IL(a) && IL(b)) { const dd = hav(a, b); return { coords: [[a.lng, a.lat], [b.lng, b.lat]], dist: dd, dur: dd > 3000 ? 17 : Math.max(3, dd / WALK), real: false }; } return o.apply(this, arguments); })(window.getRoute);
+/* נסיעה מהשדה למלון: מסלול כביש אמיתי (פעם אחת, נשמר בטלפון), אחרת קו ישר */
+let car = LS.get("carAir", null), carBusy = false;
+function carRoute(h) { const a = P("airport"), k = h.lat.toFixed(4) + "," + h.lng.toFixed(4); if (car && car.k === k) return decodePoly(car.g);
+  if (!carBusy && navigator.onLine !== false) { carBusy = true; fetch(`https://routing.openstreetmap.de/routed-car/route/v1/driving/${a.lng},${a.lat};${h.lng},${h.lat}?overview=full&geometries=polyline`).then(r => r.json()).then(j => { const R = j.routes && j.routes[0]; if (R) { car = { k, g: R.geometry }; LS.set("carAir", car); try { window.drawRoute(); } catch (e) {} } }).catch(() => {}).finally(() => { carBusy = false; }); }
+  return [[a.lng, a.lat], [h.lng, h.lat]]; }
+let plane = null;
+function planeMk(on, pts) { try { if (!on) { if (plane) { plane.remove(); plane = null; } return; } const i = Math.floor(pts.length / 2), p = pts[i], q = pts[i + 1], ang = Math.atan2(q[0] - p[0], q[1] - p[1]) * 180 / Math.PI;
+  if (!plane) { const c = document.createElement("div"); c.className = "mkc"; c.style.zIndex = 4; c.innerHTML = `<div class="fl-mk"><span class="fl-ic">✈️</span><b>18:25 → 21:35</b><small>QS1285 · שעון ישראל → שעון פראג</small></div>`; plane = new maplibregl.Marker({ element: c }).setLngLat(p).addTo(map); }
+  else plane.setLngLat(p); const ic = plane.getElement().querySelector(".fl-ic"); if (ic) ic.style.transform = `rotate(${ang - 45}deg)`; } catch (e) {} }
+const oldR = window.drawRoute;
+window.drawRoute = function () {
+  if (!isD0()) { planeMk(false); return oldR.apply(this, arguments); }
+  try { if (!map || !map.getSource("plan")) return; const c = DAYC[0] || "#5c6470", h = place("hotel"), f = [];
+    const L = (coords, real) => f.push({ type: "Feature", properties: { real, c }, geometry: { type: "LineString", coordinates: coords } });
+    L(RAIL(), true); L([[P("tlvrail").lng, P("tlvrail").lat], [P("tlvt3").lng, P("tlvt3").lat]], true);
+    const fl = arc([P("tlvt3").lng, P("tlvt3").lat], [P("airport").lng, P("airport").lat]); L(fl, false);
+    if (h && h.lat != null) L(carRoute(h), true);
+    map.getSource("plan").setData({ type: "FeatureCollection", features: f }); map.getSource("nextleg").setData(emptyFC); if (map.getSource("meline")) map.getSource("meline").setData(emptyFC);
+    planeMk(true, fl);
+  } catch (e) { return oldR.apply(this, arguments); }
+};
+/* בחירת 30.11: קודם ישראל (מודיעין–נתב״ג), אחרי הנחיתה פראג (השדה והמלון) */
+const oldFly = window.flyDay;
+window.flyDay = function (di, instant) {
+  try { if (plan[di] && plan[di].date === D0 && map) { const h = place("hotel"), pts = landed() ? [[P("airport").lng, P("airport").lat], [h.lng, h.lat]] : [[P("modiin").lng, P("modiin").lat], [P("tlvrail").lng, P("tlvrail").lat], [P("tlvt3").lng, P("tlvt3").lat]];
+      const b = new maplibregl.LngLatBounds(pts[0], pts[0]); pts.forEach(p => b.extend(p)); map.fitBounds(b, { padding: mapPad(), maxZoom: 13.5, pitch: 0, bearing: 0, duration: instant || REDUCED ? 0 : 1600 }); return; } } catch (e) {}
+  return oldFly.apply(this, arguments);
+};
+/* ברשימה: בין מודיעין לנתב״ג רכבת, בין טרמינל 3 לפראג טיסה (לא "🚕 נסיעה") */
+const oldL = window.renderList;
+window.renderList = function () { const r = oldL.apply(this, arguments);
+  try { if (plan[curDay] && plan[curDay].date === D0) $$("#list li.st[data-id]").forEach(li => { const s = findStop(li.dataset.id); if (!s) return; const nt = li.querySelector(".nt1"); if (!nt) return;
+    if (s.at === "tlvrail") nt.innerHTML = nt.innerHTML.replace("🚕 נסיעה", "🚆 רכבת 17 דק'"); else if (s.at === "airport") nt.innerHTML = nt.innerHTML.replace("🚕 נסיעה", "✈️ טיסה"); }); } catch (e) {}
+  return r; };
+const css = document.createElement("style");
+css.textContent = `.fl-mk{position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;white-space:nowrap}
+.fl-ic{font-size:26px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
+.fl-mk b{font-size:13px;padding:2px 8px;border-radius:9px;background:var(--card);color:var(--ink);box-shadow:var(--sh1);direction:ltr}
+.fl-mk small{font-size:10px;color:var(--mut);background:color-mix(in srgb,var(--card) 85%,transparent);padding:0 6px;border-radius:6px}`;
+document.head.appendChild(css);
+} catch (e) {}
+})();

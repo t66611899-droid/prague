@@ -3,7 +3,7 @@
 
 /* שעות פתיחה מ-OpenStreetMap (נבדקו ב-23.11.2026). כללי החורף בלבד. */
 const OH = {
-  primark: "Mo-Sa 09:00-21:00", palladium: "Mo-Su 07:00-24:00", kuz: "Mo-Fr 12:00-19:00; Sa 13:00-17:00", manifesto: "Mo-Su 11:00-22:00",
+  primark: "Mo-Sa 09:00-21:00", palladium: "Mo-Su 07:00-24:00", kuz: "Mo-Fr 12:00-19:00; Sa 13:00-17:00", manifesto: "Mo-We,Fr-Su 11:00-22:00; Th 11:00-24:00",
   duplex: "Mo-Su 22:00-05:00", epic: "We-Sa 22:00-05:00", x_louvre: "Mo-Fr 08:00-23:30; Sa,Su 09:00-23:30", x_petrin: "Mo-Su 10:00-18:00",
   x_tower: "Mo-Su 10:00-18:00", x_quadrio: "Mo-Su 07:00-21:00", footshop: "Mo-Su 11:00-20:00"
 };

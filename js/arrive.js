@@ -129,3 +129,12 @@ if (!LS.get("planFix9")) { let ch = false; plan.forEach(d => d.stops.forEach(s =
 /* planFix10 (29.11): לפי Smartwings, הדלפק בפראג נסגר 11:45 (לא 12:05) */
 if (!LS.get("planFix10")) { let ch = false; plan.forEach(d => d.stops.forEach(s => { if (s.w && s.w.includes("12:05")) { s.w = s.w.split("12:05").join("11:45"); ch = true; } }));
   if (ch && LS.get("plan")) savePlan(); LS.set("planFix10", 1); }
+/* planFix11 (30.11): התוכנית ששמורה בטלפון (מ-29.11) מתעדכנת לתוכנית החדשה. לא נמחק כלום:
+   העותק הישן נשמר ב-planBak11, סימוני "הייתי/דילגתי" עוברים לפי תאריך ושם, ותחנות שהוספת בעצמך (u…) נשארות */
+if (!LS.get("planFix11")) { try { const old = LS.get("plan", null);
+  if (old && Array.isArray(old)) { LS.set("planBak11", old); const fresh = freshPlan(), mk = Object.assign({}, marks), byName = {};
+    old.forEach(d => d.stops.forEach(s => { if (mk[s.id]) byName[d.date + "|" + s.n] = mk[s.id]; }));
+    fresh.forEach(d => { const od = old.find(x => x.date === d.date); if (od) od.stops.filter(s => /^u/.test(s.id)).forEach(s => d.stops.push(s)); d.stops.sort((x, y) => x.m - y.m); });
+    const nm = {}; fresh.forEach(d => d.stops.forEach(s => { const v = byName[d.date + "|" + s.n] || mk[s.id]; if (v && (/^u/.test(s.id) || byName[d.date + "|" + s.n])) nm[s.id] = v; }));
+    plan.length = 0; fresh.forEach(d => plan.push(d)); savePlan(); marks = nm; LS.set("marks", marks); }
+  LS.set("planFix11", 1); } catch (e) {} }

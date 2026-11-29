@@ -25,15 +25,17 @@ const flightTicket = k => { try { return ((LS.get("tix", {})[k]) || []).length; 
 const H = { prep: () => openPrep(), tix: () => openTickets(), fl1: () => openTickets("fl1"), fl2: () => openTickets("fl2"), talk: () => openPhrases(), moment: () => newMoment(), esim: () => window.openEsim && openEsim(),
   hotel: () => typeof goChoose === "function" ? goChoose({ ...hotel(), ic: "🏨" }) : openArrive(), arr: () => openArrive(),
   tlv: () => window.open(navUrl(TLV, "driving"), "_blank", "noopener"), air: () => window.open(navUrl(TRIP.places.airport, "transit"), "_blank", "noopener") };
+try { H.me = () => openMe(); H.go = () => (window.openGo ? openGo() : addStopFlow()); } catch (e) {}
 const QB = (k, ic, t, attr) => `<button ${attr || `data-h="${k}"`}>${ico(ic)}<span>${t}</span></button>`;
 function quickHtml(ph) {
   const badge = '<i id="updBadge" hidden>0</i>', upd = `<button data-q="upd">${ico("bell")}<span>עדכונים</span>${badge}</button>`, more = QB("", "dots", "עוד", 'data-q="more"'), cl = QB("", "spark", "Claude", 'data-q="claude"');
   const n = (() => { try { return prepLeft(); } catch (e) { return 0; } })();
-  if (ph === "before") return QB("prep", "check", n ? `הכנות · ${n}` : "הכנות ✓") + QB("tix", "ticket", "כרטיסים") + QB("talk", "talk", "לדבר") + cl + more + `<span hidden>${badge}</span>`;
-  if (ph === "flight") return QB("fl1", "ticket", "כרטיס הטיסה") + QB("tlv", "car", "לנתב\"ג") + QB("prep", "check", n ? `הכנות · ${n}` : "הכנות ✓") + cl + more + `<span hidden>${badge}</span>`;
-  if (ph === "return") return QB("fl2", "ticket", "טיסה חזור") + QB("arr", "bed", "המלון") + QB("air", "plane", "לשדה") + upd + cl + more;
-  const esim = (() => { try { const T = tripNow(); return T.dayIdx === 0 || (T.dayIdx === 1 && T.min < 600); } catch (e) { return false; } })() ? `<button data-h="esim"><span>📶 eSIM</span></button>` : "";
-  return esim + QB("hotel", "bed", "המלון") + QB("moment", "camera", "רגע להורים") + cl + upd + QB("", "send", "ווטסאפ", 'data-q="wa"') + more;
+  /* במסך הראשי רק מה שצריך בטיול: כרטיסים, המלון, הפרטים שלי, לאן. כל השאר בתפריט (עוד) */
+  const meB = QB("me", "lock", "הפרטים שלי"), goB = QB("go", "pin", "לאן?");
+  if (ph === "before") return QB("tix", "ticket", "כרטיסים") + meB + goB + more + `<span hidden>${badge}</span>`;
+  if (ph === "flight") return QB("fl1", "ticket", "כרטיס הטיסה") + QB("tlv", "car", "לנתב\"ג") + meB + more + `<span hidden>${badge}</span>`;
+  if (ph === "return") return QB("fl2", "ticket", "טיסה חזור") + QB("arr", "bed", "המלון") + QB("air", "plane", "לשדה") + meB + more + `<span hidden>${badge}</span>`;
+  return QB("tix", "ticket", "כרטיסים") + QB("hotel", "bed", "המלון") + meB + goB + more + `<span hidden>${badge}</span>`;
 }
 let lastPh = "";
 function renderQuick() { const q = $("#quick"), ph = phase(); if (!q || ph === lastPh) return; lastPh = ph; q.innerHTML = quickHtml(ph); try { refreshUpdates(); } catch (e) {} }
@@ -44,8 +46,8 @@ function cardBefore() {
   const ms = Math.max(0, (FLIGHT_OUT + fltAdj("out")) - tripNow().w.getTime()), d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), mi = Math.floor(ms % 36e5 / 6e4), n = (() => { try { return prepLeft(); } catch (e) { return 0; } })();
   const big = d > 0 ? `${d === 1 ? "יום" : d + " ימים"} ו-${h} שע'` : h > 0 ? `${h} שע' ו-${mi} דק'` : `${mi} דק'`;
   return `<div class="nx-top"><span class="nx-k">✈️ הטיסה לפראג</span><span class="nx-when">QS1285 · 30.11 · 18:25 שעון ישראל</span></div>
-    <div class="nx-row"><div class="nx-main static"><span class="nx-ic">✈️</span><span class="nx-tx"><b>${big}</b><small>עד ההמראה · ${n ? `נשארו ${n} דברים להכין` : "הכול מוכן"}</small></span></div>
-    <button class="btn pri nx-go" data-h="prep">${n ? "להכין" : "✓ הכנות"}</button></div>`;
+    <div class="nx-row"><div class="nx-main static"><span class="nx-ic">✈️</span><span class="nx-tx"><b>${big}</b><small>עד ההמראה</small></span></div>
+    <button class="btn pri nx-go" data-h="tix">הכרטיסים</button></div>`;
 }
 function cardFlight() {
   const ms = Math.max(0, (FLIGHT_OUT + fltAdj("out")) - tripNow().w.getTime()), h = Math.floor(ms / 36e5), mi = Math.floor(ms % 36e5 / 6e4), has = flightTicket("fl1");
@@ -102,8 +104,43 @@ const STRIP = {
   "2026-12-03": ["🪪 רישיון נהיגה ל-Duplex", "🎒 תיק עד 8 ק\"ג", "🧾 Tax Free מעל 2001 Kč"],
   "2026-12-04": ["🛂 דרכון ביד", "🚕 Bolt ב-09:00", "🧾 Tax Free משמאל לפני הדלפקים", "✈️ הדלפק נסגר 11:45"]
 };
+const PACK = {
+  "2026-11-30": "דרכון, רישיון נהיגה, טלפון טעון + מטען, רב-קו, מעיל עליך",
+  "2026-12-01": "רישיון נהיגה, מעיל, מזומן, הכרטיס של הסירה ב-Wallet",
+  "2026-12-02": "רישיון נהיגה ל-EPIC, מזומן, מטען נייד",
+  "2026-12-03": "רישיון נהיגה ל-Duplex, שקית לקניות, כרטיס אשראי ל-Manifesto",
+  "2026-12-04": "דרכון, 200 Kč אם המס לא שולם, מעיל ונעליים עליך"
+};
+const WHY = {
+  "2026-12-01|מעיל פוך עם קפוצ'ון + טייץ תרמי": "בלילה עד −8°, ובערב יש סירה",
+  "2026-12-01|הטירה": "הנוף הכי מפורסם בפראג וקתדרלת ויטוס",
+  "2026-12-01|סטרהוב ← מצפה פטרין": "התצפית הכי יפה על הגגות, ובחינם",
+  "2026-12-01|רכבל ל-Újezd · צהריים במאלה סטראנה": "יורדים בלי מאמץ, וצהריים בסמטאות",
+  "2026-12-01|קיר לנון": "קיר הגרפיטי המפורסם, 2 דק' מהגשר",
+  "2026-12-01|גשר קרל ביום": "30 פסלים והטירה ברקע",
+  "2026-12-01|משהו חם · מדליק הפנסים": "פנסי גז שמודלקים ביד, רק בדצמבר",
+  "2026-12-01|השוק המואר ← Na Příkopě ← ואצלב": "שוק הכריסמס הגדול, מואר בחושך",
+  "2026-12-02|סיור הליכה": "מדריך מקומי והסיפורים של העיר",
+  "2026-12-02|ערב בעיר העתיקה": "השווקים מוארים בערב",
+  "2026-12-02|גשר קרל בלילה": "הגשר כמעט ריק, רק פנסים",
+  "2026-12-03|שוק הכריסמס בכיכר השלום": "שוק שכונתי, זול ורגוע ליד המלון",
+  "2026-12-03|גני ריגר": "נוף ישר לטירה מהמדשאה",
+  "2026-12-03|Palladium": "הכול במקום אחד, וחם בפנים"
+};
+const SKIP = {
+  "2026-12-01|סטרהוב ← מצפה פטרין": "ישר לרכבל",
+  "2026-12-01|קיר לנון": "ישר לגשר קרל",
+  "2026-12-01|משהו חם · מדליק הפנסים": "ישר לשוק המואר",
+  "2026-12-01|השוק המואר ← Na Příkopě ← ואצלב": "ישר למלון",
+  "2026-12-02|קניות / מנוחה": "מנוחה במלון לפני הערב",
+  "2026-12-02|ערב בעיר העתיקה": "ישר ל-My People Bar",
+  "2026-12-02|גשר קרל בלילה": "ישר ל-EPIC",
+  "2026-12-03|גני ריגר": "ישר ל-Footshop",
+  "2026-12-03|Palladium": "ישר למלון"
+};
 function strip(day) {
   let s = $("#dayStrip"); const items = STRIP[day.date] || [];
+  try { let pk = $("#dayPack"); if (!pk) { pk = document.createElement("p"); pk.id = "dayPack"; const lh = $("#listHead"); if (lh) lh.parentNode.insertBefore(pk, lh); } pk.hidden = !PACK[day.date]; pk.innerHTML = PACK[day.date] ? `<b>לקחת:</b> ${esc(PACK[day.date])}` : ""; } catch (e) {}
   if (!s) { s = document.createElement("div"); s.id = "dayStrip"; const lh = $("#listHead"); if (!lh) return; lh.parentNode.insertBefore(s, lh); }
   s.hidden = !items.length; s.innerHTML = items.map(t => `<span>${esc(t)}</span>`).join("");
 }
@@ -116,6 +153,7 @@ window.renderList = function () {
     list.querySelectorAll("li.st[data-id]").forEach(li => {
       const s = findStop(li.dataset.id); if (!s) return;
       const t = li.querySelector(".st-t"); if (t && !t.classList.contains("num")) t.innerHTML = `${fmtT(s.m)}${s.il ? "<i>ישראל</i>" : ""}`;
+      const k = day.date + "|" + s.n, x = li.querySelector(".st-x"); if (x && (WHY[k] || SKIP[k]) && !x.querySelector(".why")) x.insertAdjacentHTML("beforeend", `${WHY[k] ? `<small class="why">${esc(WHY[k])}</small>` : ""}${SKIP[k] ? `<small class="why skip">אם אין זמן: ${esc(SKIP[k])}</small>` : ""}`);
       if (li.classList.contains("next")) { const x = li.querySelector(".st-x"), m = inMin(s), p = li.querySelector(".pill"); if (p) p.remove();
         if (x && !x.querySelector(".nx-in")) x.insertAdjacentHTML("afterbegin", `<small class="nx-in">הבא בתור${m != null && m > 0 ? ` · בעוד ${fmtDur(m)}` : m != null && m > -5 ? " · עכשיו" : ""}</small>`); }
     });
@@ -127,7 +165,11 @@ const css = document.createElement("style");
 css.textContent = `
 #sheetBody{display:flex;flex-direction:column}
 #sheetBody > *{flex-shrink:0}
-#nextCard{order:1}#nxMore{order:2}#quick{order:3}#dayStrip{order:4}#listHead{order:5}#list{order:6}#player{order:7}#sheetBody > :not(#nextCard):not(#nxMore):not(#quick):not(#dayStrip):not(#listHead):not(#list):not(#player){order:8}
+#nextCard{order:1}#nxMore{order:2}#quick{order:3}#dayStrip{order:4}#listHead{order:5}#list{order:6}#player{order:7}#sheetBody > :not(#nextCard):not(#nxMore):not(#quick):not(#dayStrip):not(#listHead):not(#list):not(#player):not(#dayPack){order:8}
+#player{display:none!important}
+#sheetBody > #dayPack{order:4}#dayPack{margin:8px 2px 0;font-size:.86rem;color:var(--mut);line-height:1.4}#dayPack b{color:var(--ink);font-weight:600}#dayPack[hidden]{display:none}
+#list .why{display:block;font-size:.76rem;color:var(--mut);white-space:normal;line-height:1.35}
+#list .why.skip{color:var(--ink);opacity:.7}
 #dayStrip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:10px 0 2px;margin:0 -14px;padding-inline:14px}
 #dayStrip::-webkit-scrollbar{display:none}
 #dayStrip[hidden]{display:none}

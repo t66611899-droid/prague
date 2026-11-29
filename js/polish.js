@@ -70,6 +70,7 @@ const P = {
   key: "M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 13l9-9M17 7l2 2M15 9l1.5 1.5",
   chat: "M4 5h16v11H10l-5 4v-4H4z",
   play: "M7 4l13 8-13 8z",
+  spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
   dot: "M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"
 };
@@ -83,7 +84,7 @@ const E = {
   "🏠": "home", "🌙": "moon", "🏮": "lamp", "🪪": "id", "🛂": "id", "🚕": "car", "🚖": "car", "🧾": "receipt", "💵": "cash", "💶": "cash", "💰": "coin", "💱": "coin", "🚢": "ship",
   "💌": "mail", "✉": "mail", "⭐": "star", "❤": "heart", "🚪": "door", "🚶": "walk", "⚠": "warn", "📔": "book", "📖": "book", "👨‍👩‍👦": "people", "🧑‍🤝‍🧑": "people", "🌡": "thermo",
   "🌧": "rain", "☔": "rain", "🔑": "key", "💬": "chat", "▶": "play", "🗿": "building", "🐴": "building", "🗼": "building", "🌿": "tree", "🎉": "music", "🍺": "glass", "🧆": "food", "🥗": "food",
-  "🛒": "bag", "🏧": "cash", "🚻": "door", "🌍": "map", "🗑": "trash", "🇨🇿": "map"
+  "🛒": "bag", "🏧": "cash", "🚻": "door", "🌍": "map", "🗑": "trash", "✨": "spark", "🇨🇿": "map"
 };
 const svg = k => `<svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k] || P.dot}"/></svg>`;
 const RX = /^\s*((?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})(?:️|‍(?:\p{Extended_Pictographic}))*️?)\s*/u;

@@ -114,6 +114,8 @@ start();
 document.addEventListener("touchstart", e => { try { const mb = document.getElementById("mbox"); if (!mb || !mb.contains(e.target)) return; const y = e.touches[0].clientY - mb.getBoundingClientRect().top, t = e.target;
   if (y > 90 && t.classList && !t.classList.contains("no-drag")) { t.classList.add("no-drag"); setTimeout(() => { try { t.classList.remove("no-drag"); } catch (x) {} }, 700); } } catch (x) {} }, { capture: true, passive: true });
 
+/* "לאן?" מבקש מיקום (רק כשנפתח), ואז הוא נכבה לבד אחרי 10 דקות */
+try { if (typeof window.openGo === "function") window.openGo = (o => function () { try { if (typeof gps === "undefined" || !gps) startGPS(true); else window.__gpsT = Date.now(); } catch (e) {} return o.apply(this, arguments); })(window.openGo); } catch (e) {}
 /* בלי "קונפטי של שלג" ברגעים חגיגיים */
 try { window.snowBurst = function () {}; } catch (e) {}
 const css = document.createElement("style");

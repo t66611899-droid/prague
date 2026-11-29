@@ -322,7 +322,7 @@ let watchId = null, lastProc = 0, lowPower = false, lastMove = { t: 0, p: null }
 /* רחוק מפראג (יותר מ-300 ק"מ, למשל עוד בבית): המפה נשארת על פראג, המיקום לא מזיז אותה */
 const PRG_C = { lat: 50.0875, lng: 14.4213 };
 const gpsNear = () => !!(gps && hav(gps, PRG_C) < 300000);
-function startGPS(userTap) {
+function startGPS(userTap) { window.__gpsWant = true; window.__gpsT = Date.now();
   const f = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /^(-?[\d.]+),(-?[\d.]+)$/.exec(QS.get("gps") || ""); /* מיקום מדומה רק בבדיקות במחשב */
   if (f) { settings.gps = true; onPos({ coords: { latitude: +f[1], longitude: +f[2], accuracy: 18 } }); return; }
   if (!navigator.geolocation) { toast("אין GPS בדפדפן הזה"); return; }
@@ -338,7 +338,9 @@ function startGPS(userTap) {
 function stopGPS() { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
 function restartGPS() { stopGPS(); if (settings.gps) startGPS(false); }
 // מעקב רק כשהמסך פתוח (דפדפן לא יכול לעקוב ברקע בכל מקרה)
-document.addEventListener("visibilitychange", () => { if (document.hidden) stopGPS(); else if (settings.gps) startGPS(false); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopGPS(); else if (window.__gpsWant && Date.now() - (window.__gpsT || 0) < 10 * 60000) startGPS(false); });
+/* מיקום נכבה לבד 10 דקות אחרי שביקשת אותו, אלא אם יש ניווט פעיל */
+setInterval(() => { try { if (watchId == null || (typeof navActive === "function" && navActive()) || navT || QS.get("gps")) return; if (Date.now() - (window.__gpsT || 0) > 10 * 60000) { stopGPS(); window.__gpsWant = false; follow = false; updateFab(); } } catch (e) {} }, 60000);
 
 function onPos(pos) {
   const c = pos.coords, now = Date.now();
@@ -410,7 +412,7 @@ function drawWalked() {
 }
 
 /* ---------- הגעה אוטומטית (פחות מ-40 מ') ---------- */
-function autoArrive() {
+function autoArrive() { return; /* בלי סימון אוטומטי: "הייתי" רק באישור (הבאנר "כנראה עשית" ברשימה) */
   const T = tripNow(); if (T.dayIdx < 0 || gps.acc > 80) return;
   const L = live(T.dayIdx);
   for (const s of plan[T.dayIdx].stops) {

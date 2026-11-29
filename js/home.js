@@ -238,3 +238,31 @@ document.head.appendChild(css);
 (window.__mods = window.__mods || {}).optional = "ok";
 } catch (err) { try { (window.__mods = window.__mods || {}).optional = "fail"; } catch (e) {} }
 })();
+
+/* "כנראה עשית": בפתיחה, תחנות של היום שהשעה שלהן עברה ולא סומנו. כפתור אחד מסמן הכול כ"הייתי", או "לא עכשיו". שום דבר לא מסומן לבד */
+(function () {
+try {
+const dis = () => LS.get("pdDis", []) || [];
+const old = window.renderList;
+window.renderList = function () {
+  const r = old.apply(this, arguments);
+  try { if (editMode) return r; const T = tripNow(), day = plan[curDay], list = $("#list"); if (!day || !list || T.dayIdx !== curDay) return r;
+    const d0 = dis(), past = day.stops.filter(s => !marks[s.id] && pm(s) < T.min - 20 && !d0.includes(s.id) && !(window.__optNo && window.__optNo(day.date, s)) && !/^אופציה/.test(s.n) && !/^אופציונלי/.test(s.w || ""));
+    if (!past.length) return r;
+    const li = document.createElement("li"); li.className = "pdban";
+    li.innerHTML = `<div><b>כנראה עשית ${past.length === 1 ? "תחנה אחת" : past.length + " תחנות"} שהשעה שלהן עברה</b><small>${past.slice(0, 3).map(s => esc(s.n.split(" – ")[0])).join(" · ")}${past.length > 3 ? " · …" : ""}</small></div><div class="pd-b"><button class="opt-b go" type="button">✓ סמן הכול כהייתי</button><button class="opt-b" type="button">לא עכשיו</button></div>`;
+    const [yes, no] = li.querySelectorAll("button");
+    [yes, no].forEach(b => b.addEventListener("pointerdown", e => e.stopPropagation()));
+    yes.onclick = e => { e.stopPropagation(); past.forEach(s => setMark(s.id, "done")); buzz(10); renderAll(); toast("סומן ✓", 1400); };
+    no.onclick = e => { e.stopPropagation(); LS.set("pdDis", [...dis(), ...past.map(s => s.id)].slice(-200)); renderList(); };
+    list.insertBefore(li, list.firstChild);
+  } catch (e) {}
+  return r;
+};
+const css = document.createElement("style");
+css.textContent = `#list .pdban{list-style:none;margin:8px 0 6px;padding:12px 14px;border-radius:16px;background:var(--card2);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+#list .pdban b{display:block;font-size:.95rem}#list .pdban small{display:block;color:var(--mut);font-size:.8rem;margin-top:2px}
+#list .pdban .pd-b{display:flex;gap:8px;flex-wrap:wrap}`;
+document.head.appendChild(css);
+} catch (e) {}
+})();

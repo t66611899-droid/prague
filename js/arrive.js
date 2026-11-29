@@ -138,3 +138,6 @@ if (!LS.get("planFix11")) { try { const old = LS.get("plan", null);
     const nm = {}; fresh.forEach(d => d.stops.forEach(s => { const v = byName[d.date + "|" + s.n] || mk[s.id]; if (v && (/^u/.test(s.id) || byName[d.date + "|" + s.n])) nm[s.id] = v; }));
     plan.length = 0; fresh.forEach(d => plan.push(d)); savePlan(); marks = nm; LS.set("marks", marks); }
   LS.set("planFix11", 1); } catch (e) {} }
+/* planFix12 (30.11): Tax Free ב-4.12 (קיוסק T1 ← Interchange), גם בתוכנית ששמורה בטלפון */
+if (!LS.get("planFix12")) { let ch = false; plan.forEach(d => d.stops.forEach(s => { if (d.date === "2026-12-04" && /^בשדה/.test(s.n) && s.w !== "ישר לדלפק, נסגר 11:45 · EES · Tax Free: קיוסק באולם היציאות T1 ← כסף בדלפק Interchange, לפני ביקורת הגבולות. הקניות בתיק איתך.") { s.w = "ישר לדלפק, נסגר 11:45 · EES · Tax Free: קיוסק באולם היציאות T1 ← כסף בדלפק Interchange, לפני ביקורת הגבולות. הקניות בתיק איתך."; ch = true; } }));
+  if (ch && LS.get("plan")) savePlan(); LS.set("planFix12", 1); }

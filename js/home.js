@@ -106,9 +106,9 @@ const STRIP = {
 };
 const PACK = {
   "2026-11-30": "דרכון, רישיון נהיגה, טלפון טעון + מטען, רב-קו, מעיל עליך",
-  "2026-12-01": "רישיון נהיגה, מעיל, מזומן, הכרטיס של הסירה ב-Wallet",
+  "2026-12-01": "רישיון נהיגה, מעיל, מזומן, הכרטיס של הסירה ב-Wallet, דרכון (ל-Tax Free)",
   "2026-12-02": "רישיון נהיגה ל-EPIC, מזומן, מטען נייד",
-  "2026-12-03": "רישיון נהיגה ל-Duplex, שקית לקניות, כרטיס אשראי ל-Manifesto",
+  "2026-12-03": "רישיון נהיגה ל-Duplex, שקית לקניות, כרטיס אשראי ל-Manifesto, דרכון (ל-Tax Free)",
   "2026-12-04": "דרכון, 200 Kč אם המס לא שולם, מעיל ונעליים עליך"
 };
 const WHY = {
@@ -133,6 +133,7 @@ const EAT = {
   "2026-12-02|EPIC · Erasmus Winter Party": "Giallo Rosa, Jakubská 2 – פיצה עד מאוחר (לפני או אחרי)",
   "2026-12-03|Palladium": "Pizza Nuova, náměstí Republiky – מרגריטה"
 };
+const NOTE = { "2026-12-01|מעיל פוך עם קפוצ'ון + טייץ תרמי": "מעל 2,001 Kč בחנות אחת – לבקש טופס Tax Free" };
 const SKIP = {
   "2026-12-01|סטרהוב ← מצפה פטרין": "ישר לרכבל",
   "2026-12-01|קיר לנון": "ישר לגשר קרל",
@@ -163,7 +164,7 @@ window.renderList = function () {
       const k = day.date + "|" + s.n, x = li.querySelector(".st-x");
       if (x && !li.querySelector(".xtra") && !li.classList.contains("optno")) { const nt = x.querySelector(".nt1"), full = s.w || "", first = full.split(" · ")[0], walk = (li.querySelector(".nt1") || {}).textContent || "";
         const w2 = full.split(" · ").slice(1).join(" · "), bits = [];
-        if (WHY[k]) bits.push(`<p><b>למה שווה</b> ${esc(WHY[k])}</p>`); if (EAT[k]) bits.push(`<p><b>איפה לאכול</b> ${esc(EAT[k])}</p>`); if (SKIP[k]) bits.push(`<p><b>אם אין זמן</b> ${esc(SKIP[k])}</p>`); if (w2) bits.push(`<p>${bd(w2)}</p>`);
+        if (WHY[k]) bits.push(`<p><b>למה שווה</b> ${esc(WHY[k])}</p>`); if (EAT[k]) bits.push(`<p><b>איפה לאכול</b> ${esc(EAT[k])}</p>`); if (SKIP[k]) bits.push(`<p><b>אם אין זמן</b> ${esc(SKIP[k])}</p>`); if (NOTE[k]) bits.push(`<p>${esc(NOTE[k])}</p>`); if (w2) bits.push(`<p>${bd(w2)}</p>`);
         if (nt && full) nt.textContent = first;
         if (bits.length) { li.classList.add("hasx"); li.insertAdjacentHTML("beforeend", `<button class="st-more" type="button" aria-label="עוד פרטים" aria-expanded="false"></button><div class="xtra" hidden>${bits.join("")}</div>`);
           const mb = li.querySelector(".st-more"), xb = li.querySelector(".xtra"); ["pointerdown", "click"].forEach(ev => mb.addEventListener(ev, e => { e.stopPropagation(); if (ev !== "click") return; const open = xb.hidden; xb.hidden = !open; mb.setAttribute("aria-expanded", open); li.classList.toggle("xopen", open); })); } }

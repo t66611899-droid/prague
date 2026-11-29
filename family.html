@@ -111,6 +111,25 @@ body{font-size:18px}
 .msgs p{margin:0;background:var(--card2);border-radius:16px;padding:8px 12px;font-size:1rem}.msgs b{font-weight:700}
 .cf2{display:flex;gap:8px;margin-top:10px}.cf2 input{flex:1;min-width:0;min-height:52px;border-radius:26px;border:2px solid var(--line);background:var(--card);padding:0 16px;font-size:1.05rem}
 .cf2 button{min-height:52px;border:0;border-radius:26px;background:var(--red);color:#fff;font-weight:700;font-size:1.05rem;padding:0 18px}
+/* v80: כל רגע = כרטיס אחד: תמונה גדולה ביחס האמיתי, הטקסט מתחת, שעה ומקום, תגובות */
+.dh{margin:30px 2px 12px;display:block}
+.dh .dk{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:.9rem;font-weight:600}
+.dh .today{background:var(--red);color:#fff;font-size:.78rem;font-weight:700;padding:3px 9px;border-radius:10px}
+.dh b{display:block;font-size:1.5rem;line-height:1.2;margin-top:2px}
+.dh small{display:block;margin-top:2px}
+.mo{padding:0;overflow:hidden;border-radius:22px;margin:0 0 16px}
+.mo .ph{position:relative;display:block;width:100%;border:0;padding:0;background:var(--card2) center/cover;cursor:pointer;overflow:hidden}
+.mo .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s}.mo .ph img.ld{opacity:1}
+.mo .ph i{position:absolute;bottom:10px;inset-inline-start:10px;font-style:normal;background:rgba(0,0,0,.62);color:#fff;border-radius:12px;padding:4px 10px;font-size:.88rem;font-weight:600}
+.mo .ph.more::after{content:attr(data-more);position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff;font-size:1.3rem;font-weight:700}
+.mo .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:3px}
+.mo .row3 .ph{aspect-ratio:1}
+.mo .mb{padding:14px 16px 14px}
+.mo .mb p{margin:0 0 6px;font-size:1.14rem;line-height:1.5}
+.mo .when{color:var(--mut);font-size:.95rem}
+.mo .nwt{position:absolute;z-index:2;top:10px;inset-inline-end:10px;background:var(--red);color:#fff;font-size:.8rem;font-weight:700;padding:4px 9px;border-radius:10px}
+.mo.notext .mb{padding-top:10px}
+.hd .now{display:inline-block;margin-top:6px;background:rgba(255,255,255,.18);border-radius:12px;padding:6px 12px;font-size:.98rem;font-weight:600;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .pulse{width:22px;height:22px;border-radius:50%;background:var(--red);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);position:relative}
 .pulse::before,.pulse::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:3px solid var(--red);animation:pls 2.2s ease-out infinite}
 .pulse::after{animation-delay:1.1s}
@@ -146,7 +165,7 @@ let seen = new Set(JSON.parse(localStorage.getItem("fam.seen") || "[]")), firstR
 
 function header() {
   const [d, t] = pragueNow().split(", "), i = DAYS.indexOf(d), st = i >= 0 ? `יום ${i + 1} מתוך 5` : d < DAYS[0] ? "הטיול עוד לא התחיל" : "הטיול הסתיים";
-  $("#sub").textContent = st; const c = [`<span>🕐 ${t} בפראג</span>`]; if (wx) c.push(`<span>${wx}</span>`);
+  $("#sub").innerHTML = `<span class="now">${esc(st)}</span>`; const c = [`<span>🕐 ${t} בפראג</span>`]; if (wx) c.push(`<span>${wx}</span>`);
   const lm = data && data.moments.length ? data.moments[data.moments.length - 1] : null; if (lm) c.push(`<span class="live"><i></i>${esc(lm.where || "פראג")} · עודכן ${ago(lm.t)}</span>`);
   $("#chips").innerHTML = c.join("");
 }
@@ -201,18 +220,19 @@ function render() {
   $("#pill").hidden = !ms.length; $("#play").hidden = !ms.length; $("#pill").innerHTML = `${km ? `<span><b>${km.toFixed(1)}</b>ק"מ</span>` : ""}<span><b>${places}</b>מקומות</span><span><b>${photos - vids}</b>תמונות</span>${vids ? `<span><b>${vids}</b>סרטונים</span>` : ""}`;
   const byDay = {}; ms.forEach(m => (byDay[m.date] = byDay[m.date] || []).push(m));
   const RX = [["❤️", "h"], ["😂", "😂"], ["😮", "😮"]], cnt = (re, k) => re.filter(r => k === "h" ? r.h : r.x === k).length;
-  $("#feed").innerHTML = Object.keys(byDay).sort().reverse().map(d => { const di = DAYS.indexOf(d), dm = byDay[d].slice().reverse(), nph = dm.reduce((a, m) => a + nFiles(m), 0);
-    const tiles = dm.flatMap(m => moImgs(m).map(x => ({ x, m }))), isNew = m => !seen.has(m.id) && !firstVisit;
-    return `<div class="dh"><b>${di >= 0 ? "יום " + (di + 1) + " · " : ""}${dayName(d).replace("יום ", "")}</b><small>${nph} ${nph === 1 ? "תמונה" : "תמונות"}</small></div>
-      ${tiles.length ? `<div class="grid">${tiles.map(({ x, m }) => `<button class="gt gc-i${isNew(m) ? " nw" : ""}" data-g="${x.gid}" aria-label="לפתוח במסך מלא"${x.ph ? ` style="background-image:url(${x.ph})"` : ""}><img src="${x.src}" alt="" loading="lazy" onload="this.classList.add('ld')">${x.vid ? `<i>▶ ${x.dur ? Math.round(x.dur) + " שנ'" : "סרטון"}</i>` : ""}</button>`).join("")}</div>` : ""}
-      ${dm.map(m => { const re = (data.re || {})[m.id] || [], msgs = re.filter(r => r.x && !RX.some(e => e[1] === r.x)), mine = JSON.parse(localStorage.getItem("fam.rx") || "{}")[m.id] || {};
-        return `<section class="mo${m.id === act ? " act" : ""}" id="m-${m.id}">${m.text ? `<p dir="auto">${esc(m.text)}</p>` : ""}<div class="when">🕐 ${esc(m.time)} · 📍 ${esc(m.where || "פראג")}</div>
+  const today = pragueNow().split(", ")[0], AR = x => Math.max(0.75, Math.min(1.6, +x.ar || 1.333)), ph = (x, cls, extra) => `<button class="ph gc-i${cls ? " " + cls : ""}" data-g="${x.gid}" aria-label="לפתוח במסך מלא"${extra || ""} style="${x.ph ? `background-image:url(${x.ph});` : ""}${cls ? "" : `aspect-ratio:${AR(x)}`}"><img src="${x.src}" alt="" loading="lazy" onload="this.classList.add('ld')">${x.vid ? `<i>▶ ${x.dur ? Math.round(x.dur) + " שנ'" : "סרטון"}</i>` : ""}</button>`;
+  $("#feed").innerHTML = Object.keys(byDay).sort().reverse().map(d => { const di = DAYS.indexOf(d), dm = byDay[d].slice().reverse(), nph = dm.reduce((a, m) => a + nFiles(m), 0), isNew = m => !seen.has(m.id) && !firstVisit;
+    return `<div class="dh"><div class="dk">${d === today ? `<span class="today">היום</span>` : ""}<span>${di >= 0 ? "יום " + (di + 1) + " מתוך 5 · " : ""}${dayName(d)}</span></div><b>${di >= 0 ? esc(DT[di]) : "רגעים"}</b><small>${dm.length} ${dm.length === 1 ? "רגע" : "רגעים"}${nph ? ` · ${nph} ${nph === 1 ? "תמונה" : "תמונות וסרטונים"}` : ""}</small></div>
+      ${dm.map(m => { const re = (data.re || {})[m.id] || [], msgs = re.filter(r => r.x && !RX.some(e => e[1] === r.x)), mine = JSON.parse(localStorage.getItem("fam.rx") || "{}")[m.id] || {}, xs = moImgs(m), rest = xs.slice(1, 4), extra = xs.length - 4;
+        return `<section class="mo${m.id === act ? " act" : ""}${m.text ? "" : " notext"}" id="m-${m.id}">
+          ${xs.length ? `<div style="position:relative">${isNew(m) ? `<span class="nwt">חדש</span>` : ""}${ph(xs[0])}${rest.length ? `<div class="row3">${rest.map((x, i) => ph(x, i === 2 && extra > 0 ? "more" : "sq", i === 2 && extra > 0 ? ` data-more="עוד ${extra}"` : "")).join("")}</div>` : ""}</div>` : ""}
+          <div class="mb">${m.text ? `<p dir="auto">${esc(m.text)}</p>` : ""}<div class="when">🕐 ${esc(m.time)} · 📍 ${esc(m.where || "פראג")}</div>
           ${msgs.length ? `<div class="msgs">${msgs.map(r => `<p><b>${esc(r.n)}:</b> ${esc(r.x)}</p>`).join("")}</div>` : ""}
           <div class="rx">${RX.map(([e, k]) => { const n = cnt(re, k); return `<button class="rb${mine[k] ? " on" : ""}" data-rx="${k}" data-id="${m.id}" aria-label="${e}">${e}${n ? `<small>${n}</small>` : ""}</button>`; }).join("")}<button class="rm" data-msg="${m.id}">💬 הודעה</button></div>
-          <form class="cf2" data-c="${m.id}" hidden><input placeholder="מה רצית להגיד לעומר?" maxlength="140" enterkeyhint="send" autocomplete="off"><button>שלח</button></form></section>`; }).join("")}`; }).join("")
-    || `<div class="empty"><span>📷</span><b>עוד אין רגעים</b>כשעומר יעלה תמונה ראשונה מהטיול, היא תופיע כאן לבד.</div>`;
+          <form class="cf2" data-c="${m.id}" hidden><input placeholder="מה רצית להגיד לעומר?" maxlength="140" enterkeyhint="send" autocomplete="off"><button>שלח</button></form></div></section>`; }).join("")}`; }).join("")
+    || `<div class="empty"><span>📷</span><b>עוד אין רגעים</b>כשעומר יעלה תמונה ראשונה מהטיול, היא תופיע כאן לבד, עם השעה והמקום.<br>אפשר להגיב עם ❤️ או לשלוח לו הודעה קצרה.</div>`;
   $("#foot").innerHTML = `מתעדכן לבד כל דקה${data.updated ? " · עדכון אחרון " + ago(data.updated) : ""}<br>הקישור הזה סודי, בבקשה לא להעביר הלאה.<br>מפה: © <a href="https://openfreemap.org">OpenFreeMap</a> · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>`;
-  header(); $$("#feed .gt img").forEach(i => { if (i.complete && i.naturalWidth) i.classList.add("ld"); }); drawMap(!act); watch();
+  header(); $$("#feed .ph img").forEach(i => { if (i.complete && i.naturalWidth) i.classList.add("ld"); }); drawMap(!act); watch();
   // מה שכבר הוצג נחשב "נראה": בביקור הבא לא יסומן כחדש
   const ids = ms.map(m => m.id); setTimeout(() => { ids.forEach(i => seen.add(i)); try { localStorage.setItem("fam.seen", JSON.stringify([...seen].slice(-400))); } catch (e) {} }, 6000);
   if (!firstRender && ms.some(m => !seen.has(m.id))) { try { navigator.vibrate && navigator.vibrate(20); } catch (e) {} } firstRender = false;

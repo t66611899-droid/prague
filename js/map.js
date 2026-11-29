@@ -403,7 +403,7 @@ function trackPoint() {
   tr.push([+gps.lng.toFixed(5), +gps.lat.toFixed(5)]); LS.set(trackKey(T.date), tr); drawWalked();
 }
 function trackSegs(date) { const segs = [[]]; for (const p of LS.get(trackKey(date), [])) { if (!p) segs.push([]); else segs[segs.length - 1].push(p); } return segs.filter(s => s.length > 1); }
-function trackKm(date) { let m = 0; for (const s of trackSegs(date)) for (let i = 1; i < s.length; i++) m += hav({ lng: s[i - 1][0], lat: s[i - 1][1] }, { lng: s[i][0], lat: s[i][1] }); return m / 1000; }
+function trackKm(date) { let m = 0; for (const s of trackSegs(date)) for (let i = 1; i < s.length; i++) { const d = hav({ lng: s[i - 1][0], lat: s[i - 1][1] }, { lng: s[i][0], lat: s[i][1] }); if (d < 1500) m += d; } return m / 1000; } /* קפיצות GPS (או טיסה) לא נספרות כהליכה */
 function drawWalked() {
   if (!map || !map.getSource("walked")) return;
   map.getSource("walked").setData({ type: "FeatureCollection", features: trackSegs(plan[curDay].date).map(s => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: s } })) });

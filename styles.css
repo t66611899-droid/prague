@@ -1034,3 +1034,5 @@ html.alldays .pin:not(.tuck) .pin-n{width:24px;height:24px;font-size:11.5px;bord
 .pv-tag + .nt1::before{content:"· "}
 .pv-sec{margin-top:14px}
 .pv-sec h3{margin:0;font-size:1rem}
+.jm-del{font:inherit;font-size:.76rem;font-weight:700;margin-inline-start:auto;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--red-ink);cursor:pointer}
+.jm-f{display:flex;flex-wrap:wrap;align-items:center;gap:6px}

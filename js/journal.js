@@ -102,6 +102,7 @@ async function flushJournal() {
 async function pullReactions(quiet) { // "אמא הגיבה ❤️"
   if (isOffline() || !apiTok() || !apiUrl()) return;
   try { const j = await api("/journal", {}, 12000); jrShare = j.share || ""; LS.set("jrShare", jrShare); if (j.usage) LS.set("jrUse", j.usage); const old = jrRe; jrRe = j.re || {}; LS.set("jrRe", jrRe);
+    if (j.meta && Array.isArray(j.meta.moments)) { const on = new Set(j.meta.moments.map(x => x.id)); let ch = false; jr.forEach(m => { if (m.vis === "p" && m.st === "up" && !on.has(m.id)) { m.vis = "me"; m.st = "local"; delete m.sent; ch = true; } }); if (ch) saveJr(); }
     if (!quiet) for (const id in jrRe) { const n = jrRe[id].length, o = (old[id] || []).length; if (n > o) { const r = jrRe[id][n - 1], mo = jr.find(m => m.id === id); toast(`${r.n} ${r.n === "אמא" ? "הגיבה" : r.n === "אבא" ? "הגיב" : "הגיבו"} ${r.h ? "❤️" : "💬"}${r.x ? ": " + r.x.slice(0, 40) : ""}${mo && mo.where ? " · " + mo.where : ""}`, 5200); buzz([15, 40, 15]); break; } }
     if ($("#jrList")) { renderJrList(); refreshUse(); } useWarn();
   } catch (e) {}
@@ -118,6 +119,14 @@ function useHtml() { const u = useNow(); if (!u) return ""; const f = (u.used + 
 const refreshUse = () => { const b = $("#jrUse"); if (b) b.innerHTML = useHtml(); };
 function useWarn() { const u = useNow(); if (!u) return; const f = (u.used + u.pend) / u.limit, lvl = f > 0.95 ? 2 : f > 0.8 ? 1 : 0; if (lvl > LS.get("jrUseWarn", 0)) { LS.set("jrUseWarn", lvl); toast(lvl === 2 ? "⚠️ האחסון של היומן כמעט מלא (1GB)" : "האחסון של היומן מעל 80%", 5200); } }
 
+/* מחיקת רגע: מהטלפון ומדף ההורים (השרת מוחק גם את הקבצים והתגובות). תמיד שואלים קודם */
+function delMoment(id) {
+  const m = jr.find(x => x.id === id); if (!m) return; const atP = m.vis === "p" && (m.st !== "pending" || (m.media || []).some(x => x.pvUp && x.pv));
+  if (!confirm(atP ? "למחוק את הרגע הזה? הוא יימחק גם מדף ההורים, ואי אפשר לבטל." : "למחוק את הרגע הזה? אי אפשר לבטל.")) return;
+  jr = jr.filter(x => x.id !== id); saveJr(); for (const x of (m.media || [])) { imgDel(x.id).catch(() => {}); imgDel("t:" + x.id).catch(() => {}); }
+  if (atP) { LS.set("jrDel", [...LS.get("jrDel", []), id]); try { flushJournal(); } catch (e) {} }
+  if ($("#jrList")) renderJrList(); toast(atP ? "נמחק, גם מדף ההורים" : "נמחק");
+}
 /* ---------- המסך ---------- */
 const stLabel = m => m.vis === "me" ? `<i class="jb mine">🔒 רק לי</i>` : m.st === "up" ? `<i class="jb ok">💌 אצל ההורים ✓</i>` : m.st === "partial" ? `<i class="jb ok">💌 אצל ההורים</i><i class="jb wait">⬆️ באיכות מלאה${jrProg[m.id] != null ? " " + Math.round(jrProg[m.id] * 100) + "%" : "…"}</i>` : `<i class="jb wait">⏳ ממתין להעלאה</i>`;
 function renderJrList() {
@@ -125,9 +134,10 @@ function renderJrList() {
   box.innerHTML = Object.keys(days).sort().reverse().map(d => { const di = plan.findIndex(x => x.date === d), ms = days[d], first = ms[ms.length - 1], cov = moImgs(first)[0] || (ms.map(m => moImgs(m)[0]).filter(Boolean)[0]), nph = ms.reduce((a, m) => a + moImgs(m).length, 0), km = (() => { try { return trackKm(d); } catch (e) { return 0; } })();
     return `<header class="jd"${cov && cov.ph ? ` style="background-image:url(${cov.ph})"` : ""}>${cov ? `<img alt="" data-cov="${cov.gid}"${cov.old ? ` src="${cov.old}"` : ""}>` : ""}<div><small>${di >= 0 ? "יום " + (di + 1) + " · " : ""}${dayDate(d).dow} ${dayDate(d).dm}</small><b>${di >= 0 ? bd(plan[di].title) : "רגעים"}</b><span>${km >= 0.1 ? km.toFixed(1) + ' ק"מ · ' : ""}${ms.length} ${ms.length === 1 ? "רגע" : "רגעים"} · ${nph} קבצים</span></div></header>` + ms.map(m => { const re = jrRe[m.id] || [], caps = (m.media || []).filter(x => x.cap);
     return `<article class="jm" data-jm="${m.id}">${Gal.collage(moImgs(m))}
-      <div class="jm-b">${m.text ? `<p>${bd(m.text)}</p>` : ""}${caps.length ? `<ul class="jm-caps">${caps.slice(0, 4).map(x => `<li>${x.k === "v" ? "🎬" : "📷"} ${bd(x.cap)}</li>`).join("")}</ul>` : ""}<small>${m.time}${m.tc ? " (שעת הצילום)" : ""} · ${bd(m.where || "פראג")}</small><div class="jm-f">${stLabel(m)}${re.length ? `<i class="jb re">${re.filter(r => r.h).length ? "❤️ " + re.filter(r => r.h).length : ""} ${re.filter(r => r.x).length ? "💬 " + re.filter(r => r.x).length : ""}</i>` : ""}</div>
+      <div class="jm-b">${m.text ? `<p>${bd(m.text)}</p>` : ""}${caps.length ? `<ul class="jm-caps">${caps.slice(0, 4).map(x => `<li>${x.k === "v" ? "🎬" : "📷"} ${bd(x.cap)}</li>`).join("")}</ul>` : ""}<small>${m.time}${m.tc ? " (שעת הצילום)" : ""} · ${bd(m.where || "פראג")}</small><div class="jm-f">${stLabel(m)}<button class="jm-del" type="button" data-del="${m.id}" aria-label="למחוק את הרגע">🗑 למחוק</button>${re.length ? `<i class="jb re">${re.filter(r => r.h).length ? "❤️ " + re.filter(r => r.h).length : ""} ${re.filter(r => r.x).length ? "💬 " + re.filter(r => r.x).length : ""}</i>` : ""}</div>
       ${re.filter(r => r.x).slice(-2).map(r => `<p class="jm-re"><b>${esc(r.n)}:</b> ${bd(r.x)}</p>`).join("")}</div></article>`; }).join(""); }).join("") || emptyState("📷", "עוד אין רגעים", "תמונה או סרטון ומשפט קצר, וההורים רואים את הטיול מתעדכן. המקום והשעה נכנסים לבד.");
-  $$("#jrList [data-jm]").forEach(a => a.onclick = e => { const g = e.target.closest(".gc-i"); if (g) jrViewer(g.dataset.g); else editMoment(a.dataset.jm); });
+  $$("#jrList [data-del]").forEach(b => b.onclick = e => { e.stopPropagation(); delMoment(b.dataset.del); });
+  $$("#jrList [data-jm]").forEach(a => a.onclick = e => { if (e.target.closest("[data-del]")) return; const g = e.target.closest(".gc-i"); if (g) jrViewer(g.dataset.g); else editMoment(a.dataset.jm); });
   $$("#jrList [data-cov]").forEach(i => { if (!i.getAttribute("src")) thumbUrl(i.dataset.cov).then(u => { if (u) { i.onload = () => i.classList.add("ld"); i.src = u; } }); else i.classList.add("ld"); });
   fillThumbs(box); Gal.reveal(box, ".jm,.jd");
 }

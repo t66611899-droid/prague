@@ -127,6 +127,12 @@ const WHY = {
   "2026-12-03|גני ריגר": "נוף ישר לטירה מהמדשאה",
   "2026-12-03|Palladium": "הכול במקום אחד, וחם בפנים"
 };
+const EAT = {
+  "2026-12-01|משהו חם · מדליק הפנסים": "Amunì – פיצה וגלידה ליד הגשר",
+  "2026-12-02|צהריים": "Pasta Fresca, Celetná 11 – פסטה טרייה, cacio e pepe",
+  "2026-12-02|EPIC · Erasmus Winter Party": "Giallo Rosa, Jakubská 2 – פיצה עד מאוחר (לפני או אחרי)",
+  "2026-12-03|Palladium": "Pizza Nuova, náměstí Republiky – מרגריטה"
+};
 const SKIP = {
   "2026-12-01|סטרהוב ← מצפה פטרין": "ישר לרכבל",
   "2026-12-01|קיר לנון": "ישר לגשר קרל",
@@ -140,6 +146,7 @@ const SKIP = {
 };
 function strip(day) {
   let s = $("#dayStrip"); const items = STRIP[day.date] || [];
+  try { let fd = $("#dayFood"); if (!fd) { fd = document.createElement("details"); fd.id = "dayFood"; fd.innerHTML = `<summary>בלי בשר: מה להזמין</summary><p><b>✓</b> Margherita · cacio e pepe<br><b>✗</b> Carbonara · Amatriciana · prosciutto · salame<br>לשאול: <bdi dir="ltr">"No meat, please?"</bdi></p>`; const lh = $("#listHead"); if (lh) lh.parentNode.insertBefore(fd, lh); } } catch (e) {}
   try { let pk = $("#dayPack"); if (!pk) { pk = document.createElement("p"); pk.id = "dayPack"; const lh = $("#listHead"); if (lh) lh.parentNode.insertBefore(pk, lh); } pk.hidden = !PACK[day.date]; pk.innerHTML = PACK[day.date] ? `<b>לקחת:</b> ${esc(PACK[day.date])}` : ""; } catch (e) {}
   if (!s) { s = document.createElement("div"); s.id = "dayStrip"; const lh = $("#listHead"); if (!lh) return; lh.parentNode.insertBefore(s, lh); }
   s.hidden = !items.length; s.innerHTML = items.map(t => `<span>${esc(t)}</span>`).join("");
@@ -153,7 +160,13 @@ window.renderList = function () {
     list.querySelectorAll("li.st[data-id]").forEach(li => {
       const s = findStop(li.dataset.id); if (!s) return;
       const t = li.querySelector(".st-t"); if (t && !t.classList.contains("num")) t.innerHTML = `${fmtT(s.m)}${s.il ? "<i>ישראל</i>" : ""}`;
-      const k = day.date + "|" + s.n, x = li.querySelector(".st-x"); if (x && (WHY[k] || SKIP[k]) && !x.querySelector(".why")) x.insertAdjacentHTML("beforeend", `${WHY[k] ? `<small class="why">${esc(WHY[k])}</small>` : ""}${SKIP[k] ? `<small class="why skip">אם אין זמן: ${esc(SKIP[k])}</small>` : ""}`);
+      const k = day.date + "|" + s.n, x = li.querySelector(".st-x");
+      if (x && !li.querySelector(".xtra") && !li.classList.contains("optno")) { const nt = x.querySelector(".nt1"), full = s.w || "", first = full.split(" · ")[0], walk = (li.querySelector(".nt1") || {}).textContent || "";
+        const w2 = full.split(" · ").slice(1).join(" · "), bits = [];
+        if (WHY[k]) bits.push(`<p><b>למה שווה</b> ${esc(WHY[k])}</p>`); if (EAT[k]) bits.push(`<p><b>איפה לאכול</b> ${esc(EAT[k])}</p>`); if (SKIP[k]) bits.push(`<p><b>אם אין זמן</b> ${esc(SKIP[k])}</p>`); if (w2) bits.push(`<p>${bd(w2)}</p>`);
+        if (nt && full) nt.textContent = first;
+        if (bits.length) { li.classList.add("hasx"); li.insertAdjacentHTML("beforeend", `<button class="st-more" type="button" aria-label="עוד פרטים" aria-expanded="false"></button><div class="xtra" hidden>${bits.join("")}</div>`);
+          const mb = li.querySelector(".st-more"), xb = li.querySelector(".xtra"); ["pointerdown", "click"].forEach(ev => mb.addEventListener(ev, e => { e.stopPropagation(); if (ev !== "click") return; const open = xb.hidden; xb.hidden = !open; mb.setAttribute("aria-expanded", open); li.classList.toggle("xopen", open); })); } }
       if (li.classList.contains("next")) { const x = li.querySelector(".st-x"), m = inMin(s), p = li.querySelector(".pill"); if (p) p.remove();
         if (x && !x.querySelector(".nx-in")) x.insertAdjacentHTML("afterbegin", `<small class="nx-in">הבא בתור${m != null && m > 0 ? ` · בעוד ${fmtDur(m)}` : m != null && m > -5 ? " · עכשיו" : ""}</small>`); }
     });
@@ -165,18 +178,35 @@ const css = document.createElement("style");
 css.textContent = `
 #sheetBody{display:flex;flex-direction:column}
 #sheetBody > *{flex-shrink:0}
-#nextCard{order:1}#nxMore{order:2}#quick{order:3}#dayStrip{order:4}#listHead{order:5}#list{order:6}#player{order:7}#sheetBody > :not(#nextCard):not(#nxMore):not(#quick):not(#dayStrip):not(#listHead):not(#list):not(#player):not(#dayPack){order:8}
+#nextCard{order:1}#nxMore{order:2}#quick{order:3}#dayStrip{order:4}#listHead{order:5}#list{order:6}#player{order:7}#sheetBody > :not(#nextCard):not(#nxMore):not(#quick):not(#dayStrip):not(#listHead):not(#list):not(#player):not(#dayPack):not(#dayFood){order:8}
 #player{display:none!important}
 #sheetBody > #dayPack{order:4}#dayPack{margin:8px 2px 0;font-size:.86rem;color:var(--mut);line-height:1.4}#dayPack b{color:var(--ink);font-weight:600}#dayPack[hidden]{display:none}
-#list .why{display:block;font-size:.76rem;color:var(--mut);white-space:normal;line-height:1.35}
-#list .why.skip{color:var(--ink);opacity:.7}
+#dayFood{order:4;margin:6px 2px 0;font-size:.86rem;color:var(--mut)}
+#sheetBody > #dayFood{order:4}
+#dayFood summary{cursor:pointer;font-weight:600;color:var(--ink);list-style:none}#dayFood summary::-webkit-details-marker{display:none}
+#dayFood summary::after{content:" ⌄";color:var(--mut)}#dayFood[open] summary::after{content:" ⌃"}
+#dayFood p{margin:6px 0 2px;line-height:1.55}
+#list .st.hasx{flex-wrap:wrap}
+#list .st-more{flex:none;width:22px;height:44px;border:0;background:none;color:var(--mut);cursor:pointer;display:grid;place-items:center}
+#list .st-more::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+#list .xopen .st-more::before{transform:rotate(-135deg) translateY(-2px)}
+#list .xtra{flex-basis:100%;padding:0 0 14px;padding-inline-start:calc(3.3em + 48px);font-size:.86rem;line-height:1.5;color:var(--mut)}
+#list .xtra p{margin:0 0 6px}#list .xtra b{color:var(--ink);font-weight:600;margin-inline-end:6px}
+#list .st-x small.sub2{white-space:nowrap}#list .st-x small.sub2 > span{white-space:nowrap}
+#list .st-ic{display:none!important}
+#list .st.next .st-ic,#list .st.now .st-ic{color:var(--ink)!important}
+#list .st-x b{font-size:1.08rem!important;font-weight:650;line-height:1.3}
+#list .st.past .st-main,#list .st.done .st-main{opacity:.42}
+#list .st{border-bottom-color:color-mix(in srgb,var(--line) 70%,transparent)}
+#list .st-main{min-height:68px!important;padding:16px 0!important}
+#list .st.next::before{background:color-mix(in srgb,var(--must) 11%,transparent)!important;box-shadow:inset 3px 0 0 var(--must)!important}
 #dayStrip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:10px 0 2px;margin:0 -14px;padding-inline:14px}
 #dayStrip::-webkit-scrollbar{display:none}
 #dayStrip[hidden]{display:none}
 #dayStrip span{flex:none;font-size:.8rem;font-weight:600;padding:6px 10px;border-radius:999px;background:var(--card2);white-space:nowrap}
 #sheet[data-state="mid"] #sheetBody{overflow-y:auto!important}
 #list .st-main{padding:14px 0;min-height:74px;gap:12px}
-#list .st-t{width:3.3em;font-size:1.38rem;font-weight:800;color:var(--ink)}
+#list .st-t{width:3.3em;font-size:1.3rem;font-weight:700;color:var(--ink);letter-spacing:-.01em}
 #list .st.big .st-t{color:var(--red-ink)}
 #list .st-t i{font-size:.62rem;font-weight:600}
 #list .cz1{display:none}

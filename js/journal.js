@@ -145,12 +145,13 @@ function openDiary() {
   const pend = jr.filter(m => m.vis === "p" && m.st === "pending").length, err = LS.get("jrErr", ""), ready = !!apiTok();
   openModal(`<h2>📔 יומן הטיול</h2><p class="sub">רגעים מהטיול: תמונות, סרטונים קצרים, מקום ושעה. מה שמסומן "להורים" מופיע אצלם בדף משלהם, באיכות המקורית.</p>
     <button class="btn pri wide big" id="jrNew">📸 רגע חדש</button>
+    <button class="btn wide" id="jrSumB">📝 סיכום היום להורים</button>
     <button class="btn wide" id="jrShareB">👨‍👩‍👦 ${!ready ? "לחבר את דף ההורים" : jrShare ? "דף ההורים והשיתוף" : "להפעיל את דף ההורים"}</button>
     ${pend ? `<p class="jr-note">${isOffline() ? "📡 בלי אינטרנט." : !ready ? "🔑 עוד לא הוקלדה סיסמה." : err && err !== "notset" ? "⚠️ " + esc(err) + "." : err === "notset" ? "🔑 השרת עוד לא הוגדר." : "⏳"} ${pend} ${pend === 1 ? "רגע ממתין" : "רגעים ממתינים"} להעלאה, ויעלו לבד כשתהיה רשת.</p>` : ""}
     <div id="jrUse">${useHtml()}</div>
     ${jr.length ? `<button class="btn wide jr-play" id="jrPlay">▶ לנגן את הטיול</button>` : ""}<div id="jrList"></div>`, "tall");
   if ($("#jrPlay")) $("#jrPlay").onclick = jrReplay;
-  $("#jrNew").onclick = newMoment; $("#jrShareB").onclick = openShare; renderJrList(); flushJournal(); pullReactions(true);
+  $("#jrNew").onclick = newMoment; $("#jrShareB").onclick = openShare; $("#jrSumB").onclick = () => openDaySum(); renderJrList(); flushJournal(); pullReactions(true);
 }
 function newMoment() {
   let files = [], vis = LS.get("jrVis", "p"), urls = [];
@@ -261,3 +262,48 @@ async function exportZip() {
 }
 addEventListener("online", () => setTimeout(flushJournal, 1500));
 setInterval(() => { flushJournal(); liveTick(); }, 60000); setInterval(() => pullReactions(false), 150000); setTimeout(() => { flushJournal(); pullReactions(true); }, 9000);
+
+/* ---------- סיכום היום להורים: טיוטה מהרגעים שהעלית להורים באותו יום. שום דבר לא נשלח בלי אישור ----------
+   נכנס: התמונות שכבר העלית להורים (קולאז') ושמות התחנות מהתוכנית. לא נכנס: מיקום, מסלול, ק"מ, שעות, ושום דבר מהכספת או מהפריט האישי. */
+function daySumParts(date) {
+  const ms = jr.filter(m => m.date === date && m.vis === "p" && !m.sum).sort((a, b) => a.t - b.t), d = plan.find(x => x.date === date), di = plan.indexOf(d), names = [];
+  for (const m of ms) { let nm = "";
+    if (d) { const hit = d.stops.find(s => { const p = s.at && s.at !== "hotel" && place(s.at); return p && m.where && m.where.includes(p.name); });
+      if (hit) nm = hit.n; else if (/^\d\d:\d\d$/.test(m.time || "")) { const [h, mi] = m.time.split(":").map(Number), mm = h * 60 + mi; let best = null, bd = 1e9;
+        d.stops.forEach(s => { if (!loc(s) || s.at === "hotel" || s.il) return; const x = Math.abs((s.m % 1440) - mm); if (x < bd) { bd = x; best = s; } }); if (best && bd <= 90) nm = best.n; } }
+    nm = nm.split(" – ")[0].split(" · ")[0]; if (nm && !names.includes(nm)) names.push(nm); }
+  return { ms, d, di, names };
+}
+async function daySumImage(P) {
+  const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+  x.fillStyle = "#14161b"; x.fillRect(0, 0, W, H);
+  const urls = []; for (const m of P.ms) { const f = (m.media || []).find(z => z.k !== "v") || (m.media || [])[0]; if (f) { const u = await thumbUrl(f.id); if (u) urls.push(u); } if (urls.length >= 4) break; }
+  const imgs = (await Promise.all(urls.map(u => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = u; })))).filter(Boolean);
+  const top = 230, gh = 820, g = 10, cells = imgs.length <= 1 ? [[0, top, W, gh]] : imgs.length === 2 ? [[0, top, W, gh / 2 - g / 2], [0, top + gh / 2 + g / 2, W, gh / 2 - g / 2]] : imgs.length === 3 ? [[0, top, W, gh / 2 - g / 2], [0, top + gh / 2 + g / 2, W / 2 - g / 2, gh / 2 - g / 2], [W / 2 + g / 2, top + gh / 2 + g / 2, W / 2 - g / 2, gh / 2 - g / 2]] : [[0, top, W / 2 - g / 2, gh / 2 - g / 2], [W / 2 + g / 2, top, W / 2 - g / 2, gh / 2 - g / 2], [0, top + gh / 2 + g / 2, W / 2 - g / 2, gh / 2 - g / 2], [W / 2 + g / 2, top + gh / 2 + g / 2, W / 2 - g / 2, gh / 2 - g / 2]];
+  imgs.forEach((im, i) => { const [cx, cy, cw, ch] = cells[i], s = Math.max(cw / im.width, ch / im.height), sw = cw / s, sh = ch / s; x.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, cx, cy, cw, ch); });
+  x.direction = "rtl"; x.textAlign = "right"; x.fillStyle = "#fff";
+  const dd = dayDate(P.d ? P.d.date : ""), di = P.di >= 0 ? P.di + 1 : 0;
+  x.font = "600 40px Rubik, system-ui, sans-serif"; x.globalAlpha = .7; x.fillText(`${di ? "יום " + di + " · " : ""}${dd.dow} ${dd.dm}`, W - 64, 100); x.globalAlpha = 1;
+  x.font = "700 64px Rubik, system-ui, sans-serif"; x.fillText(P.d ? P.d.title : "פראג", W - 64, 180);
+  x.font = "500 40px Rubik, system-ui, sans-serif"; const line = P.names.join(" · "); let y = top + gh + 90, cur = "";
+  for (const w of line.split(" ")) { const t = cur ? cur + " " + w : w; if (x.measureText(t).width > W - 128) { x.fillText(cur, W - 64, y); y += 56; cur = w; if (y > H - 40) break; } else cur = t; } if (cur && y <= H - 40) x.fillText(cur, W - 64, y);
+  return new Promise(res => c.toBlob(b => res(b), "image/jpeg", .9));
+}
+async function openDaySum(date) {
+  const T = tripNow(); date = date || (T.phase === "during" ? T.date : plan[curDay].date); const P = daySumParts(date);
+  if (!P.ms.length) { openModal(`<h2>סיכום היום להורים</h2><p class="sub">עוד לא העלית היום רגעים להורים. הסיכום נבנה רק מהם.</p><button class="btn wide" id="dsNew">📸 רגע חדש</button>`); $("#dsNew").onclick = newMoment; return; }
+  const txt = `סיכום ${P.di >= 0 ? "יום " + (P.di + 1) : "היום"}${P.d ? ": " + P.d.title : ""}${P.names.length ? "\n" + P.names.join(" · ") : ""}`;
+  openModal(`<h2>סיכום היום להורים</h2><p class="sub">טיוטה. שום דבר לא נשלח עד שתאשר.</p><div id="dsPrev" class="ds-prev"><p class="sub dots">מכין</p></div>
+    <label class="fld">הטקסט<textarea id="dsT" rows="3" maxlength="400">${esc(txt)}</textarea></label>
+    <p class="fine">נכנסים רק ${P.ms.length === 1 ? "הרגע" : P.ms.length + " הרגעים"} שהעלית להורים היום ושמות התחנות. בלי מיקום, בלי מסלול, בלי שעות.</p>
+    <div class="row"><button class="btn pri" id="dsGo" disabled>לשלוח להורים</button><button class="btn" id="dsNo">ביטול</button></div>`, "tall");
+  $("#dsNo").onclick = () => closeModal(); let blob = null;
+  try { blob = await daySumImage(P); const u = URL.createObjectURL(blob), pv = $("#dsPrev"); if (pv) pv.innerHTML = `<img src="${u}" alt="" style="width:100%;border-radius:16px;display:block">`; const g = $("#dsGo"); if (g) g.disabled = false; } catch (e) { const pv = $("#dsPrev"); if (pv) pv.innerHTML = `<p class="sub">לא הצלחתי להכין את התמונה.</p>`; }
+  $("#dsGo").onclick = async () => { if (!blob) return; const b = $("#dsGo"); b.disabled = true; b.textContent = "שולח…";
+    try { const r = await prepMedia(new File([blob], "summary.jpg", { type: "image/jpeg" })), id = rid(); await imgPut(id, r.blob); if (r.pv) await imgPut("t:" + id, r.pv);
+      const mo = { id: rid(), t: Date.now(), date, time: "סיכום", text: ($("#dsT").value || "").trim().slice(0, 400), where: "", lat: null, lng: null, sum: 1, vis: "p", st: "pending",
+        media: [{ id, k: "i", cap: "", ar: r.ar, ph: r.ph, pv: r.pv ? id + "p" : "", ct: r.ct, sz: r.blob.size, psz: r.pv ? r.pv.size : 0, dur: 0, how: r.how, full: false, pvUp: !r.pv }] };
+      jr.push(mo); jr.sort((a, z) => a.t - z.t); saveJr(); flushJournal(); closeModal(); toast("הסיכום עולה לדף ההורים 💌", 2600);
+    } catch (e) { b.disabled = false; b.textContent = "לשלוח להורים"; toast("לא נשלח. לנסות שוב", 2600); } };
+}
+window.openDaySum = openDaySum;

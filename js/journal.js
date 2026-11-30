@@ -72,8 +72,9 @@ function putFile(id, blob, ct, onProg) { // XHR בשביל אחוזי העלאה
     x.onload = () => { clearTimeout(tm); if (x.status >= 200 && x.status < 300) res(); else { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {} const er = new Error(j.error || "http " + x.status); er.status = x.status; rej(er); } };
     x.onerror = () => { clearTimeout(tm); rej(new Error("net")); }; x.onabort = () => { clearTimeout(tm); rej(new Error("net")); }; arm(); x.send(blob); });
 }
-const momentBody = mo => JSON.stringify({ id: mo.id, t: mo.t, date: mo.date, time: mo.time, text: mo.text, where: mo.where, lat: mo.lat, lng: mo.lng, vis: mo.vis,
-  media: mo.media.map(x => ({ id: x.id, k: x.k, cap: x.cap, ar: x.ar, ph: x.ph, pv: x.pvUp && x.pv ? x.pv : "", ct: x.ct, sz: x.sz, psz: x.psz, dur: x.dur, full: !!x.full })) });
+const pvSafe = mo => (window.__pvNear && window.__pvNear(mo.lat, mo.lng)) ? Object.assign({}, mo, { lat: null, lng: null, where: "פראג" }) : mo; /* ליד הפריט האישי: בלי נקודה ובלי שם מקום */
+const momentBody = mo0 => { const mo = pvSafe(mo0); return JSON.stringify({ id: mo.id, t: mo.t, date: mo.date, time: mo.time, text: mo.text, where: mo.where, lat: mo.lat, lng: mo.lng, vis: mo.vis,
+  media: mo.media.map(x => ({ id: x.id, k: x.k, cap: x.cap, ar: x.ar, ph: x.ph, pv: x.pvUp && x.pv ? x.pv : "", ct: x.ct, sz: x.sz, psz: x.psz, dur: x.dur, full: !!x.full })) }); };
 const postMoment = mo => api("/journal/moment", { method: "POST", headers: { "content-type": "application/json" }, body: momentBody(mo) });
 const setProg = (id, f) => { jrProg[id] = f; const el = $(`#jrList [data-jm="${id}"] .jb.wait`); if (el) el.textContent = f >= 1 ? "⏳ מסיים…" : `⬆️ באיכות מלאה ${Math.round(f * 100)}%`; };
 /* תור ההעלאה: רץ כשיש רשת וסיסמה. מה שלא עלה נשאר בתור ויעלה בפעם הבאה */
@@ -109,7 +110,7 @@ async function pullReactions(quiet) { // "אמא הגיבה ❤️"
 }
 /* מיקום חי להורים: רק אזור כללי (שם רחוב/שכונה ונקודה מעוגלת לקילומטר), כל 15 דקות, רק כשהמתג דלוק */
 function liveTick() {
-  if (!settings.live || isOffline() || !apiTok() || !gps) return; if (Date.now() - LS.get("liveT", 0) < 14 * 60000) return; LS.set("liveT", Date.now());
+  if (!settings.live || isOffline() || !apiTok() || !gps) return; if (window.__pvNear && window.__pvNear(gps.lat, gps.lng)) return; if (Date.now() - LS.get("liveT", 0) < 14 * 60000) return; LS.set("liveT", Date.now());
   const k = nearestKnown(gps); api("/journal/loc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ where: hav(gps, k) < 700 ? "אזור " + k.name : nearestStreet(gps) || "פראג", lat: gps.lat, lng: gps.lng }) }).catch(() => {});
 }
 /* ---------- אחסון חינמי: כמה נשאר ---------- */
@@ -266,13 +267,15 @@ setInterval(() => { flushJournal(); liveTick(); }, 60000); setInterval(() => pul
 /* ---------- סיכום היום להורים: טיוטה מהרגעים שהעלית להורים באותו יום. שום דבר לא נשלח בלי אישור ----------
    נכנס: התמונות שכבר העלית להורים (קולאז') ושמות התחנות מהתוכנית. לא נכנס: מיקום, מסלול, ק"מ, שעות, ושום דבר מהכספת או מהפריט האישי. */
 function daySumParts(date) {
-  const ms = jr.filter(m => m.date === date && m.vis === "p" && !m.sum).sort((a, b) => a.t - b.t), d = plan.find(x => x.date === date), di = plan.indexOf(d), names = [];
+  const ms = jr.filter(m => m.date === date && m.vis === "p" && !m.sum).sort((a, b) => a.t - b.t), d = plan.find(x => x.date === date), di = plan.indexOf(d), names = [], items = [];
   for (const m of ms) { let nm = "";
     if (d) { const hit = d.stops.find(s => { const p = s.at && s.at !== "hotel" && place(s.at); return p && m.where && m.where.includes(p.name); });
       if (hit) nm = hit.n; else if (/^\d\d:\d\d$/.test(m.time || "")) { const [h, mi] = m.time.split(":").map(Number), mm = h * 60 + mi; let best = null, bd = 1e9;
         d.stops.forEach(s => { if (!loc(s) || s.at === "hotel" || s.il) return; const x = Math.abs((s.m % 1440) - mm); if (x < bd) { bd = x; best = s; } }); if (best && bd <= 90) nm = best.n; } }
-    nm = nm.split(" – ")[0].split(" · ")[0]; if (nm && !names.includes(nm)) names.push(nm); }
-  return { ms, d, di, names };
+    nm = nm.split(" – ")[0].split(" · ")[0]; if (nm && !names.includes(nm)) { names.push(nm); items.push((m.time && /^\d\d:\d\d$/.test(m.time) ? m.time + " " : "") + nm); } }
+  let km = 0; try { km = trackKm(date); } catch (e) {}
+  const pt = [...ms].reverse().find(m => m.lat != null && !(window.__pvNear && window.__pvNear(m.lat, m.lng)));
+  return { ms, d, di, names, items, km, pt, places: d ? d.stops.filter(s => marks[s.id] === "done").length : 0 };
 }
 async function daySumImage(P) {
   const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
@@ -285,23 +288,24 @@ async function daySumImage(P) {
   const dd = dayDate(P.d ? P.d.date : ""), di = P.di >= 0 ? P.di + 1 : 0;
   x.font = "600 40px Rubik, system-ui, sans-serif"; x.globalAlpha = .7; x.fillText(`${di ? "יום " + di + " · " : ""}${dd.dow} ${dd.dm}`, W - 64, 100); x.globalAlpha = 1;
   x.font = "700 64px Rubik, system-ui, sans-serif"; x.fillText(P.d ? P.d.title : "פראג", W - 64, 180);
-  x.font = "500 40px Rubik, system-ui, sans-serif"; const line = P.names.join(" · "); let y = top + gh + 90, cur = "";
+  x.font = "600 44px Rubik, system-ui, sans-serif"; x.globalAlpha = .75; x.textAlign = "left"; x.direction = "ltr"; x.fillText(`${(P.km || 0).toFixed(1)} km · ${P.places} ✓`, 64, 180); x.textAlign = "right"; x.direction = "rtl"; x.globalAlpha = 1;
+  x.font = "500 40px Rubik, system-ui, sans-serif"; const line = P.items.join(" · "); let y = top + gh + 90, cur = "";
   for (const w of line.split(" ")) { const t = cur ? cur + " " + w : w; if (x.measureText(t).width > W - 128) { x.fillText(cur, W - 64, y); y += 56; cur = w; if (y > H - 40) break; } else cur = t; } if (cur && y <= H - 40) x.fillText(cur, W - 64, y);
   return new Promise(res => c.toBlob(b => res(b), "image/jpeg", .9));
 }
 async function openDaySum(date) {
   const T = tripNow(); date = date || (T.phase === "during" ? T.date : plan[curDay].date); const P = daySumParts(date);
   if (!P.ms.length) { openModal(`<h2>סיכום היום להורים</h2><p class="sub">עוד לא העלית היום רגעים להורים. הסיכום נבנה רק מהם.</p><button class="btn wide" id="dsNew">📸 רגע חדש</button>`); $("#dsNew").onclick = newMoment; return; }
-  const txt = `סיכום ${P.di >= 0 ? "יום " + (P.di + 1) : "היום"}${P.d ? ": " + P.d.title : ""}${P.names.length ? "\n" + P.names.join(" · ") : ""}`;
+  const txt = `סיכום ${P.di >= 0 ? "יום " + (P.di + 1) : "היום"}${P.d ? ": " + P.d.title : ""}\n${P.km.toFixed(1)} ק\"מ · ${P.places} ${P.places === 1 ? "מקום" : "מקומות"}${P.items.length ? "\n" + P.items.join(" · ") : ""}`;
   openModal(`<h2>סיכום היום להורים</h2><p class="sub">טיוטה. שום דבר לא נשלח עד שתאשר.</p><div id="dsPrev" class="ds-prev"><p class="sub dots">מכין</p></div>
     <label class="fld">הטקסט<textarea id="dsT" rows="3" maxlength="400">${esc(txt)}</textarea></label>
-    <p class="fine">נכנסים רק ${P.ms.length === 1 ? "הרגע" : P.ms.length + " הרגעים"} שהעלית להורים היום ושמות התחנות. בלי מיקום, בלי מסלול, בלי שעות.</p>
+    <p class="fine">נכנסים ${P.ms.length === 1 ? "הרגע" : P.ms.length + " הרגעים"} שהעלית להורים היום, השעות, שמות התחנות, הק\"מ ונקודה על המפה.</p>
     <div class="row"><button class="btn pri" id="dsGo" disabled>לשלוח להורים</button><button class="btn" id="dsNo">ביטול</button></div>`, "tall");
   $("#dsNo").onclick = () => closeModal(); let blob = null;
   try { blob = await daySumImage(P); const u = URL.createObjectURL(blob), pv = $("#dsPrev"); if (pv) pv.innerHTML = `<img src="${u}" alt="" style="width:100%;border-radius:16px;display:block">`; const g = $("#dsGo"); if (g) g.disabled = false; } catch (e) { const pv = $("#dsPrev"); if (pv) pv.innerHTML = `<p class="sub">לא הצלחתי להכין את התמונה.</p>`; }
   $("#dsGo").onclick = async () => { if (!blob) return; const b = $("#dsGo"); b.disabled = true; b.textContent = "שולח…";
     try { const r = await prepMedia(new File([blob], "summary.jpg", { type: "image/jpeg" })), id = rid(); await imgPut(id, r.blob); if (r.pv) await imgPut("t:" + id, r.pv);
-      const mo = { id: rid(), t: Date.now(), date, time: "סיכום", text: ($("#dsT").value || "").trim().slice(0, 400), where: "", lat: null, lng: null, sum: 1, vis: "p", st: "pending",
+      const mo = { id: rid(), t: Date.now(), date, time: clockNow(), text: ($("#dsT").value || "").trim().slice(0, 400), where: P.pt ? P.pt.where || "פראג" : "פראג", lat: P.pt ? P.pt.lat : null, lng: P.pt ? P.pt.lng : null, sum: 1, vis: "p", st: "pending",
         media: [{ id, k: "i", cap: "", ar: r.ar, ph: r.ph, pv: r.pv ? id + "p" : "", ct: r.ct, sz: r.blob.size, psz: r.pv ? r.pv.size : 0, dur: 0, how: r.how, full: false, pvUp: !r.pv }] };
       jr.push(mo); jr.sort((a, z) => a.t - z.t); saveJr(); flushJournal(); closeModal(); toast("הסיכום עולה לדף ההורים 💌", 2600);
     } catch (e) { b.disabled = false; b.textContent = "לשלוח להורים"; toast("לא נשלח. לנסות שוב", 2600); } };

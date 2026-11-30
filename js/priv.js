@@ -10,11 +10,13 @@
 (function () {
 try {
 let P = null, loading = false;
+/* אזור מוגן: כל נקודה ברדיוס ~300 מ' מהפריט לא יוצאת להורים (לא במפה, לא במסלול, לא שם מקום). הנקודה נשמרת רק בטלפון (pvC, לא בגיבוי) */
+window.__pvNear = (lat, lng) => { try { if (lat == null || lng == null) return false; const c = (P && P.lat) ? P : LS.get("pvC", null); return !!(c && c.lat != null && hav({ lat: +lat, lng: +lng }, { lat: c.lat, lng: c.lng }) < 300); } catch (e) { return false; } };
 async function load() {
   if (loading) return; loading = true;
   try { let best = null; /* כמה גרסאות של הפריט: לוקחים את החדשה ביותר (rev) */
     for (const it of ((typeof tix !== "undefined" && tix && tix.pv) || [])) { const b = await imgGet("tk:" + it.id).catch(() => null); if (!b) continue; try { const j = JSON.parse(await b.text()); if (j && j.v === 1 && (!best || (j.rev || 0) >= (best.rev || 0))) best = j; } catch (e) {} }
-    if (!best) { P = null; return; } const had = !!P, ch = !P || P.rev !== best.rev; P = best; if (!had || ch) try { renderList(); } catch (e) {} }
+    if (!best) { P = null; return; } const had = !!P, ch = !P || P.rev !== best.rev; P = best; try { if (P.lat) LS.set("pvC", { lat: P.lat, lng: P.lng }); } catch (e) {} if (!had || ch) try { renderList(); } catch (e) {} }
   catch (e) {} finally { loading = false; }
 }
 const nowP = () => { const T = tripNow(), w = T.w; return { d: dstr(w), m: w.getUTCHours() * 60 + w.getUTCMinutes() }; };

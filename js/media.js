@@ -41,6 +41,42 @@ const loadImg = blob => new Promise((res, rej) => { const i = new Image(), u = U
 function drawTo(src, w, h, maxSide, maxPx) { let k = Math.min(1, maxSide / Math.max(w, h)); if (maxPx && w * h * k * k > maxPx) k = Math.sqrt(maxPx / (w * h)); const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); return c; }
 function tinyPh(src, w, h) { const ar = w / h, c = document.createElement("canvas"); c.width = ar >= 1 ? 20 : Math.max(8, Math.round(20 * ar)); c.height = ar >= 1 ? Math.max(8, Math.round(20 / ar)) : 20; c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.5); }
 
+/* ---------- מחיקת מיקום מתוך הקובץ לפני שהוא עולה ----------
+   תמונה: מוחקים את כל אזור ה-GPS בתוך ה-EXIF (התגים והערכים, באפסים), ומוחקים XMP. שאר ה-EXIF (כולל כיוון התמונה) נשאר, אז התמונה לא מסתובבת.
+   סרטון: מחליפים את הקואורדינטות (ISO 6709, כמו "+50.0744+014.4289") באפסים, באותו אורך, כך שהקובץ נשאר תקין.
+   המיקום של הרגע ממילא נשלח בנפרד כנקודה (ואם הוא ליד האזור המוגן, לא נשלח בכלל). */
+function wipeJpegGps(buf) {
+  const u = new Uint8Array(buf); if (u[0] !== 0xFF || u[1] !== 0xD8) return u; const out = []; let i = 2; out.push(u.subarray(0, 2));
+  while (i + 4 <= u.length) {
+    if (u[i] !== 0xFF) break; const mk = u[i + 1]; if (mk === 0xDA || mk === 0xD9) { out.push(u.subarray(i)); i = u.length; break; }
+    const len = (u[i + 2] << 8) | u[i + 3], seg = u.subarray(i, i + 2 + len);
+    if (mk === 0xE1) { const hd = String.fromCharCode(...seg.subarray(4, 10));
+      if (hd.startsWith("Exif")) { const c = new Uint8Array(seg); try { gpsZero(c, 10); } catch (e) {} out.push(c); }
+      else if (!/^http:/.test(String.fromCharCode(...seg.subarray(4, 9)))) out.push(seg); /* XMP: לא נכנס */ }
+    else out.push(seg);
+    i += 2 + len;
+  }
+  if (i < u.length) out.push(u.subarray(i));
+  let n = 0; out.forEach(a => n += a.length); const r = new Uint8Array(n); let o = 0; out.forEach(a => { r.set(a, o); o += a.length; }); return r;
+}
+function gpsZero(c, base) { /* base = תחילת כותרת ה-TIFF בתוך הסגמנט */
+  const le = c[base] === 0x49, u16 = o => le ? c[o] | (c[o + 1] << 8) : (c[o] << 8) | c[o + 1], u32 = o => le ? (c[o] | (c[o + 1] << 8) | (c[o + 2] << 16) | (c[o + 3] << 24)) >>> 0 : ((c[o] << 24) | (c[o + 1] << 16) | (c[o + 2] << 8) | c[o + 3]) >>> 0;
+  const SZ = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 }, ifd0 = base + u32(base + 4), n0 = u16(ifd0);
+  for (let k = 0; k < n0; k++) { const e = ifd0 + 2 + k * 12; if (u16(e) !== 0x8825) continue;
+    const g = base + u32(e + 8), n = u16(g);
+    for (let j = 0; j < n; j++) { const ge = g + 2 + j * 12, sz = (SZ[u16(ge + 2)] || 1) * u32(ge + 4); if (sz > 4) { const off = base + u32(ge + 8); if (off + sz <= c.length) c.fill(0, off, off + sz); } c.fill(0, ge, ge + 12); }
+    c[g] = 0; c[g + 1] = 0; /* אזור ה-GPS ריק */
+    for (let b = e; b < e + 12; b++) c[b] = 0; /* והתג שמצביע עליו */
+  }
+}
+function wipeIso6709(buf) { const u = new Uint8Array(buf), d = c => c >= 48 && c <= 57, sg = c => c === 43 || c === 45;
+  for (let i = 0; i < u.length - 16; i++) { if (!sg(u[i]) || !d(u[i + 1]) || !d(u[i + 2]) || u[i + 3] !== 46) continue; let j = i + 4; while (j < u.length && d(u[j])) j++; if (j - (i + 4) < 3 || !sg(u[j])) continue;
+    let k = j + 1, n = 0; while (k < u.length && d(u[k])) { k++; n++; } if (n !== 3 || u[k] !== 46) continue; let m = k + 1, f = 0; while (m < u.length && d(u[m])) { m++; f++; } if (f < 3) continue;
+    for (let z = i; z < m; z++) if (d(u[z])) u[z] = 48; i = m; }
+  return u;
+}
+async function stripLoc(file, kind) { try { const b = await file.arrayBuffer(); const u = kind === "v" ? wipeIso6709(b) : wipeJpegGps(b); return new Blob([u], { type: file.type }); } catch (e) { return file; } }
+
 async function prepImage(file) {
   const ex = /jpe?g$/i.test(file.type) || /\.jpe?g$/i.test(file.name || "") ? exifInfo(await file.slice(0, 256 * 1024).arrayBuffer()) : {};
   const img = await loadImg(file), w = img.naturalWidth, h = img.naturalHeight;
@@ -52,6 +88,7 @@ async function prepImage(file) {
     for (let i = 0; i < 6; i++) { const c = drawTo(img, w, h, side, CANVAS_MAX_PX); blob = await canvasBlob(c, "image/jpeg", q); ct = "image/jpeg"; if (blob.size <= MED_MAX) break; if (q > 0.85) q = 0.85; else side = Math.round(side * 0.85); }
   }
   URL.revokeObjectURL(img._u);
+  if (blob === file && /jpe?g/i.test(ct || file.name || "")) blob = await stripLoc(file, "i"); /* בלי GPS בתוך הקובץ */
   return { k: "i", blob, ct, how, ar: +(w / h).toFixed(3), ph, pv, t: ex.t || null, gps: ex.gps || null, w, h };
 }
 
@@ -94,6 +131,7 @@ async function prepVideo(file, ac, onProg) {
   if (probe && probe.dur > VID_MAX_SEC) { URL.revokeObjectURL(probe.v._u); const e = new Error("long"); e.dur = probe.dur; throw e; }
   let blob = file, ct = /quicktime|\.mov$/i.test(file.type + file.name) ? "video/mp4" : (file.type || "video/mp4"), how = "orig"; // MOV מוגש כ-mp4: אותו מבנה, ונפתח בעוד דפדפנים
   if (file.size > MED_MAX) { how = "shrunk"; blob = await shrinkVideo(file, probe, ac, onProg); if (blob.size > MED_MAX) { const p2 = await videoProbe(file); blob = await shrinkVideo(file, p2, null, onProg, 0.7); } ct = blob.type || "video/mp4"; }
+  if (blob === file) blob = await stripLoc(file, "v"); /* בלי מיקום בתוך הסרטון */
   const out = { k: "v", blob, ct, how, ar: probe ? +(probe.w / probe.h).toFixed(3) : 1.778, ph: probe ? probe.ph : "", pv: probe ? probe.pv : null, dur: probe ? +probe.dur.toFixed(1) : 0, t: mv.t || null, gps: mv.gps || null, w: probe ? probe.w : 0, h: probe ? probe.h : 0 };
   if (probe) URL.revokeObjectURL(probe.v._u);
   return out;
